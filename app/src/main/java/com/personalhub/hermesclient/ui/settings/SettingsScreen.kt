@@ -1,0 +1,290 @@
+package com.personalhub.hermesclient.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import com.personalhub.hermesclient.ui.theme.Appearance
+import com.personalhub.hermesclient.ui.theme.DisplayMode
+import com.personalhub.hermesclient.ui.theme.Skin
+import com.personalhub.hermesclient.ui.theme.colors
+import com.personalhub.hermesclient.ui.theme.isDark
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.personalhub.hermesclient.ui.chat.ChatViewModel
+import kotlinx.coroutines.launch
+
+/** 连接方式二选一按钮：选中的用实心按钮，未选中的用描边按钮。 */
+@Composable
+private fun ModeButton(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    if (selected) {
+        Button(onClick = onClick, modifier = modifier) { Text(text) }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier) { Text(text) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onConnectionSaved: () -> Unit,
+    appearance: Appearance,
+    onAppearance: (Appearance) -> Unit,
+    viewModel: ChatViewModel = viewModel()
+) {
+    var url by remember { mutableStateOf(viewModel.config.baseUrl) }
+    var key by remember { mutableStateOf(viewModel.config.apiKey) }
+    var dashPass by remember { mutableStateOf(viewModel.config.dashPass) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    var loggingIn by remember { mutableStateOf(false) }
+    var dashStatus by remember { mutableStateOf<String?>(null) }
+    var lanMode by remember { mutableStateOf(viewModel.isLanMode()) }
+    var lanIp by remember { mutableStateOf(viewModel.config.lanIp) }
+    var wgIp by remember { mutableStateOf(viewModel.config.wireguardIp) }
+    var dashboard by remember { mutableStateOf(viewModel.config.dashboardUrl) }
+    var username by remember { mutableStateOf(viewModel.config.dashUser) }
+    var workspace by remember { mutableStateOf(viewModel.config.workspace) }
+    val config = viewModel.config
+    val saved = url == config.baseUrl && key == config.apiKey && dashboard == config.dashboardUrl &&
+        username == config.dashUser && dashPass == config.dashPass && workspace == config.workspace &&
+        lanIp == config.lanIp && wgIp == config.wireguardIp && lanMode == config.lanMode
+    val scope = rememberCoroutineScope()
+
+    BackHandler(onBack = onBack)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("设置") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("外观", style = MaterialTheme.typography.titleMedium)
+                    Text("显示模式", style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DisplayMode.entries.forEach { mode ->
+                            FilterChip(appearance.mode == mode, { onAppearance(appearance.copy(mode = mode)) },
+                                label = { Text(mode.label) })
+                        }
+                    }
+                    Text("主题配色", style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Skin.entries.forEach { skin ->
+                            FilterChip(appearance.skin == skin, { onAppearance(appearance.copy(skin = skin)) },
+                                leadingIcon = { Box(Modifier.size(14.dp).background(skin.colors(appearance.isDark()).primary, CircleShape)) },
+                                label = { Text(skin.label) })
+                        }
+                    }
+                    Text("消息字号", style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(14, 16, 18, 20).forEach { size ->
+                            FilterChip(appearance.chatSize == size, { onAppearance(appearance.copy(chatSize = size)) },
+                                label = { Text("${size} sp") })
+                        }
+                    }
+                }
+            }
+
+            // ---- 连接方式：在家直连局域网，出门走 WireGuard ----
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("连接方式", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModeButton("系统 / VPN", !lanMode) { lanMode = false }
+                        ModeButton("局域网", lanMode) { lanMode = true }
+                    }
+                    if (lanMode) {
+                        ConnectionField("局域网 IP（可留空）", lanIp) { lanIp = it }
+                    } else {
+                        ConnectionField("VPN IP（可留空）", wgIp) { wgIp = it }
+                    }
+                    Text("留空使用系统 DNS。使用 VPN 时，请先在手机上连接自己的隧道。")
+
+                }
+            }
+
+            OutlinedTextField(
+                value = url,
+                onValueChange = { url = it },
+                label = { Text("服务器地址（含 /v1）") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = key,
+                onValueChange = { key = it },
+                label = { Text("API 密钥") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text(
+                "密钥取自服务器 ~/.hermes/.env 的 API_SERVER_KEY，在本机加密保存，仅向设置的 API 服务认证。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        testing = true
+                        status = null
+                        scope.launch {
+                            val err = viewModel.testConnection()
+                            status = err ?: "连接成功 ✓ (HTTP 200)"
+                            testing = false
+                        }
+                    },
+                    enabled = saved && config.isConfigured && !testing,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium
+                ) { Text(if (testing) "测试中…" else "测试连接") }
+            }
+
+            status?.let {
+                val ok = it.contains("成功") || it.contains("已保存")
+                Text(
+                    it,
+                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            Text("Dashboard", style = MaterialTheme.typography.titleMedium)
+            ConnectionField("Dashboard HTTPS 地址", dashboard) { dashboard = it }
+            ConnectionField("Dashboard 用户名", username) { username = it }
+            ConnectionField("非项目会话的服务端绝对目录", workspace) { workspace = it }
+            OutlinedTextField(
+                value = dashPass,
+                onValueChange = { dashPass = it },
+                label = { Text("Dashboard 密码") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "请先保存，再测试连接和登录 Dashboard。聊天、项目和文件使用此账户。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = {
+                    loggingIn = true
+                    dashStatus = null
+                    scope.launch {
+                        val err = viewModel.loginDashboard()
+                        dashStatus = err ?: "Dashboard 登录成功 ✓"
+                        loggingIn = false
+                    }
+                },
+                enabled = saved && config.isDashConfigured && !loggingIn,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium
+            ) { Text(if (loggingIn) "登录中…" else "登录 Dashboard") }
+            dashStatus?.let {
+                Text(
+                    it,
+                    color = if (it.contains("成功")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Button(
+                onClick = {
+                    fun validEndpoint(value: String) = runCatching {
+                        val uri = java.net.URI(value.trim())
+                        uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null &&
+                            uri.query == null && uri.fragment == null
+                    }.getOrDefault(false)
+                    val folder = workspace.trim().trimEnd('/')
+                    if (listOf(url, dashboard).any { it.isNotBlank() && !validEndpoint(it) }) {
+                        status = "请输入有效的 HTTPS 服务地址"
+                    } else if (workspace.isNotBlank() && (!folder.startsWith('/') ||
+                        folder.drop(1).split('/').any { it.isBlank() || it == "." || it == ".." } ||
+                        folder.any { it.isISOControl() })) {
+                        status = "请输入已有工作目录的绝对路径"
+                    } else if (listOf(lanIp, wgIp).any { it.isNotBlank() &&
+                        !android.util.Patterns.IP_ADDRESS.matcher(it.trim()).matches() }) {
+                        status = "请输入有效 IP 地址，或留空使用系统 DNS"
+                    } else {
+                        config.baseUrl = url
+                        config.apiKey = key
+                        config.dashboardUrl = dashboard
+                        config.dashUser = username
+                        config.dashPass = dashPass
+                        config.lanMode = lanMode
+                        config.lanIp = lanIp
+                        config.wireguardIp = wgIp
+                        config.workspace = folder
+                        onConnectionSaved()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium
+            ) { Text("保存") }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true,
+        modifier = Modifier.fillMaxWidth())
+}
