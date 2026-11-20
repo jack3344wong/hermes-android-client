@@ -904,7 +904,10 @@ private fun MessageBubble(msg: MessageUi, chatSize: Int, fileRoots: List<String>
                 }
                 msg.attachmentName?.let { Text("附件 · $it", style = MaterialTheme.typography.labelMedium) }
                 if (msg.text.isNotBlank()) {
-                    SelectionContainer { Text(msg.text, fontSize = chatSize.sp, lineHeight = (chatSize * 1.5f).sp) }
+                    SelectionContainer {
+                        if (isUser) Text(msg.text, fontSize = chatSize.sp, lineHeight = (chatSize * 1.5f).sp)
+                        else MarkdownReply(msg.text, chatSize)
+                    }
                 } else if (!isUser && msg.streaming && msg.error == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.width(14.dp), strokeWidth = 2.dp)

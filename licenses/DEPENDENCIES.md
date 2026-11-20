@@ -93,3 +93,6 @@
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.7.3` | The Apache Software License, Version 2.0 |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3` | The Apache Software License, Version 2.0 |
 | `org.jetbrains:annotations:23.0.0` | The Apache Software License, Version 2.0 |
+| `org.commonmark:commonmark:0.24.0` | BSD-2-Clause |
+| `org.commonmark:commonmark-ext-gfm-tables:0.24.0` | BSD-2-Clause |
+| `org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0` | BSD-2-Clause |
