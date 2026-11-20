@@ -78,7 +78,7 @@ fun SettingsScreen(
     var testing by remember { mutableStateOf(false) }
     var loggingIn by remember { mutableStateOf(false) }
     var dashStatus by remember { mutableStateOf<String?>(null) }
-    var lanMode by remember { mutableStateOf(viewModel.isLanMode()) }
+    var lanMode by remember { mutableStateOf(viewModel.config.lanMode) }
     var lanIp by remember { mutableStateOf(viewModel.config.lanIp) }
     var wgIp by remember { mutableStateOf(viewModel.config.wireguardIp) }
     var dashboard by remember { mutableStateOf(viewModel.config.dashboardUrl) }
@@ -261,7 +261,7 @@ fun SettingsScreen(
                         folder.any { it.isISOControl() })) {
                         status = "请输入已有工作目录的绝对路径"
                     } else if (listOf(lanIp, wgIp).any { it.isNotBlank() &&
-                        !android.util.Patterns.IP_ADDRESS.matcher(it.trim()).matches() }) {
+                        !isNumericIp(it.trim()) }) {
                         status = "请输入有效 IP 地址，或留空使用系统 DNS"
                     } else {
                         config.baseUrl = url
@@ -287,4 +287,16 @@ fun SettingsScreen(
 private fun ConnectionField(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true,
         modifier = Modifier.fillMaxWidth())
+}
+
+
+private fun isNumericIp(value: String): Boolean {
+    if (':' in value) {
+        return value.all { it in "0123456789abcdefABCDEF:." } &&
+            runCatching { java.net.InetAddress.getByName(value) }.isSuccess
+    }
+    val parts = value.split('.')
+    return parts.size == 4 && parts.all { part ->
+        part.length in 1..3 && part.all { it in '0'..'9' } && part.toInt() in 0..255
+    }
 }

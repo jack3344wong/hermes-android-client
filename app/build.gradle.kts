@@ -16,6 +16,8 @@ android {
         versionName = "1.0.0"
     }
 
+    sourceSets["main"].assets.srcDir(rootProject.file("licenses"))
+
     buildTypes {
         release {
             isMinifyEnabled = false

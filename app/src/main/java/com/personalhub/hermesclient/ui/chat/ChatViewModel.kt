@@ -157,27 +157,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loginDashboard(): String? =
         dashboardApi.login(config.dashUser, config.dashPass)
 
-    /** 当前连接方式：true = 家庭局域网直连，false = 外网（系统 DNS 或 VPN）。 */
-    fun isLanMode(): Boolean = config.lanMode
-
-    /**
-     * 切换连接方式并立刻生效。
-     *
-     * 服务器上同一个域名在 haproxy 里同时监听组网 IP 和局域网 IP，证书同一张，
-     * 所以切换只改 DNS 解析（见 [com.personalhub.hermesclient.data.LanDns]）：
-     * 关掉现有长连接，下次请求就会按新路径重新建连，Cookie 和登录态继续复用。
-     */
-    suspend fun switchConnectionMode(lanMode: Boolean, lanIp: String? = null) {
-        lanIp?.let { config.lanIp = it }
-        if (config.lanMode == lanMode) return
-        config.lanMode = lanMode
-        gatewayLock.withLock {
-            gatewayApi?.close()
-            gatewayApi = null
-            liveSessionId = null
-        }
-    }
-
     /** Load model list + current model + reasoning effort. Returns error or null. */
     suspend fun loadModels(): String? {
         if (!_modelLoading.compareAndSet(false, true)) return null

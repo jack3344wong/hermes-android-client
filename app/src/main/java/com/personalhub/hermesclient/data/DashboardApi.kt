@@ -86,6 +86,7 @@ class DashboardApi(private val config: HermesConfig) {
     internal val cookieJar = InMemoryCookieJar()
     private val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .followRedirects(false)
         .dns(LanDns(config))
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -118,7 +119,14 @@ class DashboardApi(private val config: HermesConfig) {
             val target = base()
             val req = Request.Builder().url(target + "/auth/password-login").post(body).build()
             client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) { loggedInBase = target; loggedIn = true; null }
+                if (resp.isSuccessful) {
+                    val accepted = runCatching { JSONObject(resp.body?.string().orEmpty()).optBoolean("ok") }.getOrDefault(false)
+                    if (accepted && cookieJar.loadForRequest(req.url).isNotEmpty()) {
+                        loggedInBase = target
+                        loggedIn = true
+                        null
+                    } else "登录响应缺少成功标记或会话 Cookie，请检查 Dashboard 地址"
+                }
                 else "登录失败 HTTP ${resp.code} ${resp.message}"
             }
         } catch (e: Exception) {
