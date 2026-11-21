@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -105,11 +107,19 @@ class DashboardApi(private val config: HermesConfig) {
     var loggedIn: Boolean = false
         private set
     private var loggedInBase: String? = null
+    // 登录并发去重 + 失败退避：多个调用方同时 ensureLoggedIn 时只发一次登录请求；
+    // 失败后短时间内不再重复请求，避免把服务端限流（每 IP 10 次/60 秒）放大成 429。
+    private val loginMutex = Mutex()
+    @Volatile private var loginFailureUntil: Long = 0L
+    @Volatile private var lastLoginError: String? = null
 
     private fun base() = config.dashboardUrl.trimEnd('/')
 
     /** POST /auth/password-login. Returns null on success, error string on failure. */
-    suspend fun login(username: String, password: String): String? = withContext(Dispatchers.IO) {
+    suspend fun login(username: String, password: String): String? =
+        loginMutex.withLock { submitLogin(username, password) }
+
+    private suspend fun submitLogin(username: String, password: String): String? = withContext(Dispatchers.IO) {
         val body = JSONObject().apply {
             put("provider", "basic")
             put("username", username)
@@ -124,10 +134,22 @@ class DashboardApi(private val config: HermesConfig) {
                     if (accepted && cookieJar.loadForRequest(req.url).isNotEmpty()) {
                         loggedInBase = target
                         loggedIn = true
+                        loginFailureUntil = 0L
+                        lastLoginError = null
                         null
                     } else "登录响应缺少成功标记或会话 Cookie，请检查 Dashboard 地址"
+                } else {
+                    val message = when (resp.code) {
+                        401 -> "用户名或密码错误，请核对 Dashboard 登录信息"
+                        429 -> "登录尝试过于频繁，请约 1 分钟后再试"
+                        in 300..399 -> "Dashboard 地址返回重定向（HTTP ${resp.code}），请填写最终地址"
+                        else -> "登录失败 HTTP ${resp.code} ${resp.message}"
+                    }
+                    // 失败后退避：被限流等满一个窗口，其它短暂等待。
+                    loginFailureUntil = System.currentTimeMillis() + if (resp.code == 429) 65_000L else 15_000L
+                    lastLoginError = message
+                    message
                 }
-                else "登录失败 HTTP ${resp.code} ${resp.message}"
             }
         } catch (e: Exception) {
             "登录失败: ${e.message ?: e.javaClass.simpleName}"
@@ -185,7 +207,14 @@ class DashboardApi(private val config: HermesConfig) {
     suspend fun ensureLoggedIn(): String? {
         if (loggedIn && loggedInBase == base()) return null
         if (!config.isDashConfigured) return "未配置 Dashboard 密码（请在设置页填写并登录）"
-        return login(config.dashUser, config.dashPass)
+        // 退避期内直接返回上次的错误，不再发请求。
+        if (System.currentTimeMillis() < loginFailureUntil) return lastLoginError ?: "登录失败，请稍后再试"
+        // 单飞：并发调用时只让第一个真正登录，其余等锁后复用结果。
+        return loginMutex.withLock {
+            if (loggedIn && loggedInBase == base()) return@withLock null
+            if (System.currentTimeMillis() < loginFailureUntil) return@withLock (lastLoginError ?: "登录失败，请稍后再试")
+            submitLogin(config.dashUser, config.dashPass)
+        }
     }
 
     /** Use the Dashboard session over HTTPS. Only auth rejection is retried. */

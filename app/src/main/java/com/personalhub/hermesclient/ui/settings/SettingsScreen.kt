@@ -2,6 +2,7 @@ package com.personalhub.hermesclient.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -41,7 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.personalhub.hermesclient.ui.chat.ChatViewModel
@@ -73,7 +77,10 @@ fun SettingsScreen(
 ) {
     var url by remember { mutableStateOf(viewModel.config.baseUrl) }
     var key by remember { mutableStateOf(viewModel.config.apiKey) }
-    var dashPass by remember { mutableStateOf(viewModel.config.dashPass) }
+    var dashPass by remember { mutableStateOf("") }
+    var showDashPass by remember { mutableStateOf(false) }
+    var hasSavedDashPass by remember { mutableStateOf(viewModel.config.dashPass.isNotEmpty()) }
+    var saving by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
     var loggingIn by remember { mutableStateOf(false) }
@@ -86,7 +93,7 @@ fun SettingsScreen(
     var workspace by remember { mutableStateOf(viewModel.config.workspace) }
     val config = viewModel.config
     val saved = url == config.baseUrl && key == config.apiKey && dashboard == config.dashboardUrl &&
-        username == config.dashUser && dashPass == config.dashPass && workspace == config.workspace &&
+        username == config.dashUser && workspace == config.workspace &&
         lanIp == config.lanIp && wgIp == config.wireguardIp && lanMode == config.lanMode
     val scope = rememberCoroutineScope()
 
@@ -216,26 +223,45 @@ fun SettingsScreen(
                 value = dashPass,
                 onValueChange = { dashPass = it },
                 label = { Text("Dashboard 密码") },
+                supportingText = if (hasSavedDashPass) {
+                    { Text("已保存，留空沿用；输入则覆盖") }
+                } else null,
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                enabled = !loggingIn && !saving,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = if (showDashPass) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    TextButton(
+                        onClick = { showDashPass = !showDashPass },
+                        enabled = dashPass.isNotEmpty() && !loggingIn && !saving
+                    ) { Text(if (showDashPass) "隐藏" else "显示") }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                "请先保存，再测试连接和登录 Dashboard。聊天、项目和文件使用此账户。",
+                "使用启用 Dashboard 时设置的密码。聊天、项目和文件使用同一次登录。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedButton(
                 onClick = {
+                    val input = dashPass
+                    showDashPass = false
                     loggingIn = true
                     dashStatus = null
                     scope.launch {
-                        val err = viewModel.loginDashboard()
-                        dashStatus = err ?: "Dashboard 登录成功 ✓"
-                        loggingIn = false
+                        try {
+                            val err = viewModel.loginDashboard(username, input)
+                            username = viewModel.config.dashUser
+                            hasSavedDashPass = viewModel.config.dashPass.isNotEmpty()
+                            if (err == null) dashPass = ""
+                            dashStatus = err ?: "Dashboard 登录成功 ✓"
+                        } finally {
+                            loggingIn = false
+                        }
                     }
                 },
-                enabled = saved && config.isDashConfigured && !loggingIn,
+                enabled = saved && !loggingIn && !saving,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium
             ) { Text(if (loggingIn) "登录中…" else "登录 Dashboard") }
@@ -267,18 +293,34 @@ fun SettingsScreen(
                         config.baseUrl = url
                         config.apiKey = key
                         config.dashboardUrl = dashboard
-                        config.dashUser = username
-                        config.dashPass = dashPass
                         config.lanMode = lanMode
                         config.lanIp = lanIp
                         config.wireguardIp = wgIp
                         config.workspace = folder
-                        onConnectionSaved()
+                        val input = dashPass
+                        showDashPass = false
+                        saving = true
+                        scope.launch {
+                            try {
+                                if (config.saveDashboardCredentials(username, input)) {
+                                    username = config.dashUser
+                                    hasSavedDashPass = config.dashPass.isNotEmpty()
+                                    dashPass = ""
+                                    status = "已保存 ✓"
+                                    onConnectionSaved()
+                                } else {
+                                    status = "Dashboard 登录信息保存失败，请重试"
+                                }
+                            } finally {
+                                saving = false
+                            }
+                        }
                     }
                 },
+                enabled = !loggingIn && !saving,
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium
-            ) { Text("保存") }
+            ) { Text(if (saving) "保存中…" else "保存") }
         }
     }
 }

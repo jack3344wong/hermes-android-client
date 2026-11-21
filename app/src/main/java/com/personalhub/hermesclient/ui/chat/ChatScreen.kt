@@ -346,11 +346,20 @@ fun ChatScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         items(messages, key = { it.id }) { msg ->
-                            MessageBubble(msg, chatSize, fileRoots, !downloading) { file ->
-                                downloadPath = file.path
-                                downloadRoot = file.root
-                                saveFile.launch(createDocumentIntent(file.name))
-                            }
+                            MessageBubble(
+                                msg, chatSize, fileRoots, !downloading,
+                                canRefresh = currentSessionId != null && !isStreaming,
+                                onDownload = { file ->
+                                    downloadPath = file.path
+                                    downloadRoot = file.root
+                                    saveFile.launch(createDocumentIntent(file.name))
+                                },
+                                onRefresh = {
+                                    scope.launch {
+                                        snackbar.showSnackbar(viewModel.refreshSession() ?: "已重新加载会话")
+                                    }
+                                }
+                            )
                         }
                     }
                 }
@@ -869,7 +878,15 @@ private fun ChatComposer(
 }
 
 @Composable
-private fun MessageBubble(msg: MessageUi, chatSize: Int, fileRoots: List<String>, canDownload: Boolean, onDownload: (ChatResultFile) -> Unit) {
+private fun MessageBubble(
+    msg: MessageUi,
+    chatSize: Int,
+    fileRoots: List<String>,
+    canDownload: Boolean,
+    canRefresh: Boolean,
+    onDownload: (ChatResultFile) -> Unit,
+    onRefresh: () -> Unit
+) {
     val isUser = msg.role == "user"
     val files = remember(msg.text, fileRoots, msg.streaming) {
         if (isUser || msg.streaming) emptyList() else resultFiles(msg.text, fileRoots)
@@ -921,6 +938,9 @@ private fun MessageBubble(msg: MessageUi, chatSize: Int, fileRoots: List<String>
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (canRefresh) {
+                        TextButton(onClick = onRefresh) { Text("刷新会话") }
+                    }
                 }
                 files.forEach { file ->
                     OutlinedCard(Modifier.fillMaxWidth()) {

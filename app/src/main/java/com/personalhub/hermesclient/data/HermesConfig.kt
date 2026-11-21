@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Secure storage for the server base URL and the Bearer API key.
@@ -41,6 +43,20 @@ class HermesConfig(context: Context) {
     var dashPass: String
         get() = prefs.getString(KEY_DASH_PASS, "") ?: ""
         set(value) = prefs.edit().putString(KEY_DASH_PASS, value).apply()
+
+    /**
+     * Save the username together with any newly typed password, then read both back.
+     * The password field is allowed to be empty: an empty input keeps the stored password,
+     * so a user who only edits other fields never overwrites the credential with a blank value.
+     * Returns false when the encrypted store did not return what was just written.
+     */
+    suspend fun saveDashboardCredentials(username: String, passwordInput: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val user = username.trim()
+            val editor = prefs.edit().putString(KEY_DASH_USER, user)
+            if (passwordInput.isNotEmpty()) editor.putString(KEY_DASH_PASS, passwordInput)
+            editor.commit() && dashUser == user && (passwordInput.isEmpty() || dashPass == passwordInput)
+        }
 
     var dashboardUrl: String
         get() = prefs.getString("dash_url", "").orEmpty()

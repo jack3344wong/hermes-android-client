@@ -112,7 +112,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 sendViaGateway(trimmed, assistantMsg.id, attachment, onSubmitted)?.let { error ->
-                    applyEvent(assistantMsg.id, StreamEvent.Error("无法使用会话工作目录：$error"))
+                    applyEvent(assistantMsg.id, StreamEvent.Error(error))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -153,9 +153,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Probe GET /v1/models; returns null on success or an error string. */
     suspend fun testConnection(): String? = api.testConnection()
 
-    /** Log in to the Dashboard management API (8443). Returns null on success. */
-    suspend fun loginDashboard(): String? =
-        dashboardApi.login(config.dashUser, config.dashPass)
+    /**
+     * Log in to the Dashboard management API (8443).
+     *
+     * [passwordInput] may be empty: an empty field reuses the password already stored, so editing
+     * other settings never overwrites the credential. Returns null on success.
+     */
+    suspend fun loginDashboard(username: String, passwordInput: String): String? {
+        val user = username.trim()
+        if (user.isEmpty()) return "请先填写 Dashboard 用户名"
+        val password = passwordInput.ifEmpty { config.dashPass }
+        if (password.isEmpty()) return "请先输入 Dashboard 密码"
+        if (!config.saveDashboardCredentials(user, passwordInput)) return "Dashboard 登录信息保存失败，请重试"
+        return dashboardApi.login(user, password)
+    }
 
     /** Load model list + current model + reasoning effort. Returns error or null. */
     suspend fun loadModels(): String? {
@@ -313,6 +324,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun JSONObject.readProject(): ProjectInfo =
         optJSONObject("project")?.toProjectInfo() ?: throw IOException("服务器未返回项目")
+
+    /**
+     * 从服务器重新拉取当前会话的全部消息。
+     * 用于 WebSocket 中途断连后取回服务器已经完成、但没能推回手机的回复。
+     * 服务器若仍在处理上一轮，拉到的只是已完成的历史，稍后再次刷新即可。
+     */
+    suspend fun refreshSession(): String? {
+        val id = _currentSessionId.value ?: draftStoredId ?: return "暂无可刷新的会话"
+        return openSession(id)
+    }
 
     private fun publishProject(project: ProjectInfo) {
         val current = _projects.value
