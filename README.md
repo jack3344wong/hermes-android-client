@@ -6,7 +6,7 @@
 
 ## 安装与首次连接
 
-1. Android 8.0（API 26）及以上。发布后在 GitHub Releases 的 **v1.0.0 → Assets** 下载签名 APK 和同版本的 SHA256SUMS。在电脑上运行 `sha256sum -c SHA256SUMS` 核对下载内容，再在手机打开 APK 安装。
+1. Android 8.0（API 26）及以上。发布后在 GitHub Releases 的 **v1.0.1 → Assets** 下载签名 APK 和同版本的 SHA256SUMS。在电脑上运行 `sha256sum -c SHA256SUMS` 核对下载内容，再在手机打开 APK 安装。
 2. 准备自己的 Hermes Agent。已核对的版本为 **v0.22.5**。先在服务端配置能工作的模型，准备一个服务账户可读写的已有绝对目录作为非项目会话目录。建议使用单独的子目录。
 3. 在可信局域网或自己的 VPN 内启用 Dashboard 的远程认证和内置 **basic 用户名/密码**。交互启动 Dashboard 并绑定受限私网接口时，可按提示选择用户名和密码。为手机提供受信任的 HTTPS 入口，代理须转发 Cookie 和 WebSocket Upgrade，并允许访问 `/api/ws`。文件目录须同时满足服务系统权限和 Dashboard 文件访问范围。仅启用 OAuth、OIDC 或本机免登录模式无法使用此版本的登录流程。[上游 Dashboard 配置](https://github.com/NousResearch/hermes-agent/blob/v0.22.5/website/docs/user-guide/features/web-dashboard.md)
 4. 如需使用设置中的 API 连接测试，在服务端启用 `API_SERVER_ENABLED=true`，自行生成 `API_SERVER_KEY`，启动或重启 `hermes gateway` 并提供 HTTPS 入口。供应商的 API key 或订阅凭据留在 Hermes 服务端。[上游 API Server 配置](https://github.com/NousResearch/hermes-agent/blob/v0.22.5/website/docs/user-guide/features/api-server.md)
@@ -37,10 +37,10 @@ sdkmanager "platforms;android-34" "build-tools;34.0.0"
 ./gradlew --no-build-cache :app:assembleDebug :app:assembleRelease :app:lintRelease
 ```
 
-Wrapper 固定 Gradle 8.9 并校验分发包 SHA-256。AGP 8.5.2、Kotlin 2.0.21，包名 com.personalhub.hermesclient，versionName 1.0.0，versionCode 25。调试包在 app/build/outputs/apk/debug/app-debug.apk，使用开发者本机调试证书。正式构建在 app/build/outputs/apk/release/app-release-unsigned.apk，需签名后方可安装。不同签名产生不同校验值。
+Wrapper 固定 Gradle 8.9 并校验分发包 SHA-256。AGP 8.5.2、Kotlin 2.0.21，包名 com.personalhub.hermesclient，versionName 1.0.1，versionCode 26。调试包在 app/build/outputs/apk/debug/app-debug.apk，使用开发者本机调试证书。正式构建在 app/build/outputs/apk/release/app-release-unsigned.apk，需签名后方可安装。不同签名产生不同校验值。
 
 ## 升级与许可
 
 Android 以应用 ID 和签名身份判断能否覆盖安装。旧调试版换用同包名、新证书时，普通安装流程需要先卸载。卸载会清除本机连接设置、加密凭据、外观设置等应用数据。请先确认自己能取回连接信息并检查服务器历史会话。卸载手机应用不会删除服务器上的项目、文件和已保存的会话。若改用独立应用 ID，可并行安装，两个应用各自配置；后续正式更新应延续正式签名。
 
-素材来源与第三方许可见 [来源清单](licenses/SOURCES.md)。本项目自身的许可证将在首发前由维护者确定。
+素材来源与第三方许可见 [来源清单](licenses/SOURCES.md)。本项目自身代码与素材以 [MIT 许可证](LICENSE) 发布。
