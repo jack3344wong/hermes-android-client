@@ -14,4 +14,10 @@
 
 **验证范围**：已从干净源码构建并运行 Release Lint；已在隔离的上游服务端完成协议检查。手机首次安装、真实模型切换与对话、外观重启持久化、局域网与 WireGuard 切换、最终签名包装升级均待实测。
 
-正式签名完成后，Release 附件应包含可安装的 HermesClient-1.0.1.apk 与对应 SHA256SUMS，并在此记录最终签名证书 SHA-256。
+正式签名已完成。Release 附件包含 `HermesClient-1.0.1.apk` 与对应的 `SHA256SUMS`。
+
+- APK SHA-256：`b2d7bec32aa2b93a3b8bd164a1bb0fc73631762aec1f6e91d0a1bf183a92cd42`
+- 签名证书 SHA-256：`d81f1b4dd67bad9bab704cf1381751deccf8b13a8bbf053350e58c0eb35ae796`
+- 证书主体：`CN=Hermes Android Contributors, OU=Android client, O=Hermes Android Contributors, C=CN`
+
+后续版本沿用同一签名证书。
