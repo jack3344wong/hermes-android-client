@@ -1,49 +1,78 @@
-<p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
+<p align="right"><a href="README.md">简体中文</a>　/　English</p>
 
-![Hermes Android · Away from your desk?](docs/assets/cover-en.svg)
+![Hermes for Android · Conversation and skills](docs/assets/hermes-en.png)
 
-<p align="center"><strong>Keep Hermes running on your server. Review changes, answer prompts and open the results on your phone.</strong></p>
+<p align="center"><a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/HermesClient-2.0.0-beta14.apk"><strong>Get Beta 14 ↓</strong></a> · <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v2.0.0-beta14">Notes</a> · <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v1.0.1">Stable&nbsp;1.0.1</a></p>
+<p align="center"><sub>Android 8.0+　 /　 8.34 MiB　 /　 <a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/SHA256SUMS">SHA-256</a>　 /　 MIT</sub></p>
 
-<p align="center">
-  <a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/HermesClient-2.0.0-beta14.apk"><strong>↓ Download Android 2.0 Beta 14 · APK</strong></a>　·　
-  <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v2.0.0-beta14">Release notes</a>　·　
-  <a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/SHA256SUMS">SHA-256</a>　·　
-  <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v1.0.1">Stable 1.0.1</a>
-</p>
+Before leaving your desk, you ask Hermes to investigate a flaky test. On the train, you open the same project on your phone. Hermes has two ideas and a question. You reply, “Start with a test that reproduces the failure,” and watch the run continue.
 
-<p align="center"><sub>Android 8.0+　·　8.34 MiB　·　Pre-release · Installs over the signed 1.0.1 release</sub></p>
+**Hermes for Android** is an independent native client for [Hermes Agent](https://github.com/NousResearch/hermes-agent). Your server manages model access, runs the tools and holds the project files. Your phone lets you resume a session, respond to requests, review changes and open the results.
 
-## Try a code review
+Only have an API key? Open **智能体 → API 直连**, enter an HTTPS base URL, model ID and key, then tap **保存并聊天**. Direct mode supports streaming text and Markdown export. The project features below require a Hermes server. The app interface is in Chinese.
 
-Open a Git project with uncommitted changes on your phone and ask Hermes:
+## Give each agent a role
 
-> Review the current diff. Pick the change most likely to break something. Give me the filename, why it might fail and the shortest way to reproduce it. Leave the code untouched.
+Enable terminal access for a debugger and writing skills for a documentation agent. Each profile has its own instructions, avatar, default model and tool settings. Switching profiles also switches sessions, projects and skills.
 
-Tap **Git** in the conversation to check the diff file by file. Go back to ask a follow-up. When the server requests approval, you can allow or deny the action on your phone.
+<p align="center"><img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_03.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_06.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_07.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_08.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_09.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_10.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_11.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_18.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_19.png"> <img width="7%" alt="" src="app/src/main/res/drawable-nodpi/agent_20.png"></p>
 
-## Choose a connection
+Choose from 20 built-in avatars or upload a photo. If setup is interrupted, check the existing profile and fill in missing settings. In a conversation, search skills by name or description, or pick a recently used skill.
 
-| If you have | Open Agents and choose | What you can do |
-| --- | --- | --- |
-| A self-hosted [Hermes Agent](https://github.com/NousResearch/hermes-agent) | **Hermes 服务器** · Enter your Dashboard HTTPS URL, username and password, then save and sign in | Switch profiles, use skills, resume projects, inspect Git diffs and transfer files |
-| An OpenAI-compatible API key | **API 直连** · Enter an HTTPS base URL, model ID and key, then tap 保存并聊天 | Stream text replies and save Markdown without running Hermes |
+Credential sharing is selected by default and can copy model and tool credentials. Review sharing and tool permissions before creating a profile.
 
-Direct mode requires streaming Chat Completions. Your provider receives the prompt and conversation context and may charge for usage. Bring your own key. The interface is in Chinese.
+## Step in when Hermes needs you
 
-[Dashboard, VPN and workspaces](docs/guide.en.md) · [Build from source](docs/guide.en.md#build-from-source) · [Privacy and signing](docs/guide.en.md#privacy--security)
+Follow tool progress or stop a run. Approval requests appear above the composer. When Hermes needs clarification, choose an answer or type your own.
 
-## From conversation to files
+![Approval and clarification cards](docs/assets/decisions.png)
 
-<table>
-<tr><td align="center" width="33%" valign="top"><strong>Compare options</strong><br><br><img src="docs/assets/chat-light.png" alt="Compare options" width="248"></td><td align="center" width="33%" valign="top"><strong>Browse skills</strong><br><br><img src="docs/assets/skills.png" alt="Browse skills" width="248"></td><td align="center" width="33%" valign="top"><strong>Open a workbook</strong><br><br><img src="docs/assets/workbook.png" alt="Open a workbook" width="225"></td></tr>
-</table>
+Your server determines which choices appear. It can require approval for every write to protected files such as `SOUL.md` and `AGENTS.md`. Reopen a session to recover the current run state.
 
-These emulator screenshots use sample data. Some show earlier versions. Preview code, Markdown, images, PDFs, CSV and Office files on the device, including legacy `.xls`, `.doc` and `.ppt`. Return to the same place in the conversation.
+## Review the diff before committing
 
-**Before you try it** · New server profiles can copy service keys through the default credential-sharing option. Review permissions and tools first. A Git commit includes all pending changes in the repository and stays on the server without pushing.
+Choose a directory on the server as your project workspace. New sessions start there. Try this review prompt:
 
-## What still sends you back to your desk?
+> Check the uncommitted changes. Find one likely regression, name the file and trigger, and give me the shortest reproduction. Leave the code untouched.
 
-[Open an issue](https://github.com/jack3344wong/hermes-android-client/issues/new) and tell us what you wanted to finish on your phone. For bugs, include your Android version, connection mode and steps to reproduce. Redact addresses, accounts and keys.
+Open **Git** in the conversation to inspect the branch, changed files and individual diffs. Return to the conversation to question a change. If the working tree changes during review, refresh and check it again before committing.
 
-An independent Android client for [Hermes Agent](https://github.com/NousResearch/hermes-agent), unaffiliated with Nous Research. [MIT](LICENSE) · [Third-party notices](licenses/SOURCES.md)
+**Commit all changes** includes every pending change and new file in the repository. The commit stays on the current branch on the server. Nothing is pushed automatically.
+
+## Open the result where it arrives
+
+Preview a report or switch worksheets, then return to the same message. Download the original or reference a server file in your next prompt.
+
+![On-device previews of Markdown, an Excel 97–2003 workbook and a Word document](docs/assets/previews.png)
+
+- **Text and code** · Markdown tables, code blocks, UTF-8 and GBK. Text previews show the first 512 KB.
+- **Spreadsheets and documents** · CSV, TSV, Excel, Word and PowerPoint, including legacy `.xls`, `.doc` and `.ppt`. Inspect cached formula results and swipe through slides.
+- **Images and PDFs** · Pinch to zoom and load PDFs one page at a time. Preview limits are 20 MB for images and Office files and 50 MB for PDFs.
+
+Some older systems export HTML tables or SpreadsheetML with an `.xls` extension. The client inspects the contents to recognize both. Files are parsed on your phone without a third-party conversion service. Download originals for encrypted files or complex layouts.
+
+<sub>Android 14 emulator screenshots with sample data. Screens vary by build and theme.</sub>
+
+## Connect your Hermes server
+
+1. Start with a working Hermes Agent. The phone needs a trusted HTTPS Dashboard endpoint with basic login and WebSocket support.
+2. Open **智能体 → Hermes 服务器 → 服务器连接与外观设置**. Enter your Dashboard URL, username and password. Save and sign in. Connect your VPN first if needed.
+3. Choose an agent and resume a conversation, or create a project and select a server directory. Sessions outside a project use the server default.
+
+[Server setup](docs/guide.en.md)　·　[Build from source](docs/guide.en.md#build-from-source)　·　[Privacy and security](docs/guide.en.md#privacy--security)
+
+<details>
+<summary>Implementation notes</summary>
+
+- Native Kotlin and Jetpack Compose UI. Server mode gets a session ticket from the Dashboard and exchanges streaming events, approvals and questions over WebSocket.
+- Direct mode uses OpenAI-compatible streaming Chat Completions. The key and current chat are encrypted on the phone. Your chosen endpoint receives prompts and context. Provider charges may apply.
+- Kotlin readers handle OOXML and OLE2 on the device. Legacy readers parse BIFF8, reconstruct Word text from the piece table and extract slide text from PowerPoint.
+- The signed 1.0.1 and Beta 14 releases share a certificate. In-place upgrade was verified on an Android 14 emulator. Downgrading usually requires uninstalling and clearing local data.
+
+</details>
+
+## What sent you back to your desk?
+
+[Open an issue](https://github.com/jack3344wong/hermes-android-client/issues/new) with the task, the point where you got stuck and what you wanted to do on your phone. Include your Android version and connection mode for bugs. Redact accounts, addresses and keys.
+
+[MIT license](LICENSE)　·　[Third-party notices](licenses/SOURCES.md)　·　Independent project, unaffiliated with Nous Research.
