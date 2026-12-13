@@ -1,6 +1,12 @@
 package com.personalhub.hermesclient
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.activity.viewModels
+import com.personalhub.hermesclient.ui.chat.ChatViewModel
+import com.personalhub.hermesclient.ui.chat.AgentHub
+import com.personalhub.hermesclient.ui.chat.DirectChat
+import com.personalhub.hermesclient.ui.chat.DirectViewModel
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -17,9 +23,12 @@ import com.personalhub.hermesclient.ui.theme.DisplayMode
 import com.personalhub.hermesclient.ui.theme.Skin
 import com.personalhub.hermesclient.ui.theme.HermesTheme
 
-private enum class Screen { Chat, Settings, Files, Skills }
+private enum class Screen { Chat, Settings, Files, Skills, Agents, Direct }
 
 class MainActivity : ComponentActivity() {
+    private val server by viewModels<ChatViewModel>()
+    private val direct by viewModels<DirectViewModel>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
@@ -32,10 +41,34 @@ class MainActivity : ComponentActivity() {
                 ))
             }
             HermesTheme(appearance) {
-                var screen by rememberSaveable { mutableStateOf(if (intent.getBooleanExtra("settings", false)) Screen.Settings else Screen.Chat) }
+                var screen by rememberSaveable {
+                    mutableStateOf(when {
+                        intent.getBooleanExtra("settings", false) -> Screen.Settings
+                        direct.active -> Screen.Direct
+                        server.config.isDashConfigured -> Screen.Chat
+                        else -> Screen.Agents
+                    })
+                }
                 var draft by rememberSaveable { mutableStateOf("") }
                 when (screen) {
+                    Screen.Agents -> AgentHub(
+                        server, direct,
+                        onBack = { screen = if (direct.active) Screen.Direct else Screen.Chat },
+                        onSettings = { screen = Screen.Settings },
+                        onServer = { profile ->
+                            direct.useServer()
+                            if (profile != server.profile) {
+                                server.config.selectedProfile = profile
+                                startActivity(Intent(this, MainActivity::class.java))
+                                finish()
+                            } else screen = Screen.Chat
+                        },
+                        onDirect = { screen = Screen.Direct }
+                    )
+                    Screen.Direct -> DirectChat(direct, appearance.chatSize) { screen = Screen.Agents }
                     Screen.Chat -> ChatScreen(
+                        viewModel = server,
+                        onAgents = { screen = Screen.Agents },
                         onOpenSettings = { screen = Screen.Settings },
                         onOpenFiles = { screen = Screen.Files },
                         onOpenSkills = { screen = Screen.Skills },
@@ -43,7 +76,7 @@ class MainActivity : ComponentActivity() {
                         input = draft,
                         onInputChange = { draft = it }
                     )
-                    Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Chat },
+                    Screen.Settings -> SettingsScreen(onBack = { screen = if (direct.active || !server.config.isDashConfigured) Screen.Agents else Screen.Chat },
                         onConnectionSaved = {
                             startActivity(android.content.Intent(this, MainActivity::class.java).putExtra("settings", true))
                             finish()

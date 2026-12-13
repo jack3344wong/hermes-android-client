@@ -37,20 +37,18 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * 目录选择器。默认打开服务器主目录，而不是写死的某个项目根目录：主机上被移走的路径
- * （例如已不存在的 ~/项目）只会让对话框停在 HTTP 404，用户还得自己猜怎么退出去。
+ * （例如已被移走或删除的旧项目目录）只会让对话框停在 HTTP 404，用户还得自己猜怎么退出去。
  * 这里另外给一个路径输入框，长路径可以直接粘贴。
  */
 @Composable
 internal fun ProjectFolderPicker(
     files: DashboardFiles,
-    standalone: String,
     initialPath: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    // 服务器主目录：「非项目会话」始终建在它下面，取它的父目录最稳。
-    val home = standalone.substringBeforeLast('/').ifBlank { "/" }
-    var path by rememberSaveable { mutableStateOf(initialPath.ifBlank { home }) }
+    var home by rememberSaveable { mutableStateOf("") }
+    var path by rememberSaveable { mutableStateOf(initialPath.trim()) }
     var input by rememberSaveable(path) { mutableStateOf(path) }
     var refresh by remember { mutableIntStateOf(0) }
     var listing by remember(path, refresh) { mutableStateOf<WorkspaceListing?>(null) }
@@ -60,27 +58,33 @@ internal fun ProjectFolderPicker(
         listing = null
         error = null
         try {
-            listing = files.projectFolderTree(path)
+            val result = files.projectFolderTree(path)
+            listing = result
+            if (path.isBlank() && result.path.startsWith('/')) {
+                home = result.path
+                path = result.path
+            } else if (home.isBlank()) {
+                home = runCatching { files.defaultDirectory() }.getOrDefault("")
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pickerError(path, e.message)
+            error = pickerError(path.ifBlank { "默认目录" }, e.message)
         }
     }
 
     val current = listing?.path ?: path
-    val canSelect = listing != null && current != "/" &&
-        (standalone.isBlank() || (current != standalone && !current.startsWith("$standalone/")))
+    val canSelect = listing != null && current.startsWith('/') && current != "/"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择 Ubuntu 工作区") },
+        title = { Text("选择服务器工作区") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(current, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
                         path = current.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }
-                    }, enabled = current != "/") { Text("上一级") }
+                    }, enabled = current.startsWith('/') && current != "/") { Text("上一级") }
                     TextButton(onClick = { path = home }, enabled = current != home) { Text("主目录") }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -95,10 +99,10 @@ internal fun ProjectFolderPicker(
                     )
                     TextButton(
                         onClick = {
-                            val next = input.trim().trimEnd('/').ifEmpty { "/" }
+                            val next = input.trim().replace('\\', '/').trimEnd('/').ifEmpty { "/" }
                             path = next
                         },
-                        enabled = input.trim().startsWith("/") && input.trim().trimEnd('/') != current
+                        enabled = input.trim().replace('\\', '/').let { it.startsWith("/") && !it.startsWith("//") } && input.trim().trimEnd('/') != current
                     ) { Text("跳转") }
                 }
                 HorizontalDivider()

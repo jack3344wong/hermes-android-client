@@ -26,6 +26,12 @@ class HermesConfig(context: Context) {
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
 
+    var selectedProfile: String
+        get() = prefs.getString("server_profile", "").orEmpty()
+        set(value) = prefs.edit().putString("server_profile", value).apply()
+
+    internal val encryptedStore get() = prefs
+
     var baseUrl: String
         get() = prefs.getString(KEY_URL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_URL, value.trim()).apply()
@@ -66,22 +72,18 @@ class HermesConfig(context: Context) {
         get() = prefs.getString("wg_ip", "").orEmpty()
         set(value) = prefs.edit().putString("wg_ip", value.trim()).apply()
 
-    var workspace: String
-        get() = prefs.getString("workspace_path", "").orEmpty()
-        set(value) = prefs.edit().putString("workspace_path", value.trim()).apply()
-
     val isConfigured: Boolean
         get() = apiKey.isNotBlank() && baseUrl.isNotBlank()
 
     /**
-     * 家庭局域网直连开关：true = 在家时把服务器域名解析到内网 IP，走局域网，
+     * 局域网直连开关：true = 把服务器域名解析到内网 IP，走局域网，
      * false 使用系统 DNS 或用户填写的 VPN 地址。
      */
     var lanMode: Boolean
         get() = prefs.getBoolean(KEY_LAN_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_LAN_MODE, value).apply()
 
-    /** 家里服务器的内网 IP，仅在 [lanMode] 打开时用于替换域名解析。 */
+    /** 服务器的内网 IP，仅在 [lanMode] 打开时用于替换域名解析。 */
     var lanIp: String
         get() = prefs.getString(KEY_LAN_IP, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAN_IP, value.trim()).apply()

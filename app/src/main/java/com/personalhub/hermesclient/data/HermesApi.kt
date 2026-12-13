@@ -30,32 +30,38 @@ class HermesApi(private val config: HermesConfig) {
             .dns(LanDns(config))
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS) // streaming: no read timeout
+            .followRedirects(false)
             .retryOnConnectionFailure(false)
             .build()
+
+    private val directClient by lazy {
+        client.newBuilder().dns(okhttp3.Dns.SYSTEM).followRedirects(false)
+            .readTimeout(180, TimeUnit.SECONDS).build()
+    }
 
     private val jsonMediaType = "application/json".toMediaType()
 
     /** Stream a chat turn. Emits [StreamEvent]s; always terminates with Done or Error. */
-    fun streamChat(messages: List<ChatMessageReq>, sessionId: String? = null): Flow<StreamEvent> = flow {
-        val url = config.baseUrl.trimEnd('/') + "/chat/completions"
+    fun streamChat(messages: List<ChatMessageReq>, sessionId: String? = null, agent: DirectConnection? = null): Flow<StreamEvent> = flow {
+        val url = (agent?.endpoint ?: config.baseUrl).trimEnd('/') + "/chat/completions"
         val arr = JSONArray()
         messages.forEach { m ->
             arr.put(JSONObject().apply { put("role", m.role); put("content", m.content) })
         }
         val bodyJson = JSONObject().apply {
-            put("model", "hermes-agent")
+            put("model", agent?.model ?: "hermes-agent")
             put("stream", true)
             put("messages", arr)
         }
         val reqBuilder = Request.Builder()
             .url(url)
-            .addHeader("Authorization", "Bearer ${config.apiKey}")
+            .addHeader("Authorization", "Bearer ${agent?.key ?: config.apiKey}")
             .addHeader("Accept", "text/event-stream")
             .post(bodyJson.toString().toRequestBody(jsonMediaType))
         if (!sessionId.isNullOrBlank()) reqBuilder.addHeader("X-Hermes-Session-Id", sessionId)
         val request = reqBuilder.build()
 
-        val call = client.newCall(request)
+        val call = (if (agent == null) client else directClient).newCall(request)
         coroutineScope {
             val cancelCall = launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
@@ -67,7 +73,7 @@ class HermesApi(private val config: HermesConfig) {
             try {
                 call.execute().use { resp ->
                     if (!resp.isSuccessful) {
-                        val detail = resp.peekBody(200).string().ifBlank { resp.message }
+                        val detail = if (agent == null) resp.peekBody(200).string() else "请检查端点、密钥、模型和额度"
                         emit(StreamEvent.Error("HTTP ${resp.code}: $detail"))
                         return@coroutineScope
                     }
@@ -92,7 +98,7 @@ class HermesApi(private val config: HermesConfig) {
                         val json = try { JSONObject(payload) } catch (_: org.json.JSONException) { continue }
                         val error = json.optJSONObject("error")
                         if (error != null) {
-                            emit(StreamEvent.Error(error.optString("message").ifBlank { "服务器执行失败" }))
+                            emit(StreamEvent.Error(if (agent == null) error.optString("message") else "模型服务返回错误，请检查配置和额度"))
                             return@coroutineScope
                         }
 
@@ -108,7 +114,14 @@ class HermesApi(private val config: HermesConfig) {
                                 }
                             }
                             when (choice.optString("finish_reason")) {
-                                "stop" -> finished = true
+                                "stop" -> {
+                                    finished = true
+                                    break
+                                }
+                                "content_filter", "tool_calls" -> {
+                                    emit(StreamEvent.Error("模型未返回完整文本"))
+                                    return@coroutineScope
+                                }
                                 "error", "length", "cancelled" -> {
                                     emit(StreamEvent.Error(when (choice.optString("finish_reason")) {
                                         "length" -> "服务器达到本轮执行上限"

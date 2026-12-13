@@ -20,6 +20,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
+internal class GatewayRpcException(val method: String, error: JSONObject?) :
+    IllegalStateException("$method 错误: ${error?.optString("message").orEmpty()}") {
+    val code = error?.optInt("code") ?: 0
+    val reason = error?.optJSONObject("data")?.optString("reason").orEmpty()
+        .ifBlank { error?.optString("message").orEmpty() }
+}
+
 /**
  * Minimal client for the Hermes gateway JSON-RPC WebSocket (/api/ws).
  *
@@ -27,14 +34,23 @@ import java.util.concurrent.atomic.AtomicLong
  * request `{"jsonrpc":"2.0","id","method","params"}`, response `{"jsonrpc":"2.0","id","result"|"error"}`,
  * events `{"type","session_id","seq","payload"}`.
  *
- * IMPORTANT: this client does NOT advertise `client.capabilities{server_requests:true}`.
- * The server therefore fails approval/clarify prompts closed IMMEDIATELY (no 300s hang):
- * dangerous tools are denied, normal tools run. Approval cards are a later stage.
+ * IMPORTANT: approval and clarify prompts travel as *canonical events*
+ * (``approval.request`` / ``clarify.request``, event ``type`` field) on the gateway
+ * WebSocket, NOT as server->client JSON-RPC request frames.  The server publishes them
+ * through ``PendingControls.publish()`` and the gateway delivers them on the subscribed
+ * session-event stream; they do NOT require a ``client.capabilities`` advertisement.
+ * A socket relayed through ``OldPromptWire`` translates them only for older clients
+ * that have marked themselves old; a current client receives every event unchanged.
+ *
+ * The ``approval.request`` / ``clarify.request`` events are handled in ChatViewModel's
+ * ``publishEvent``, which opens the existing InteractionPrompt card, and the user answers
+ * through ``approval.respond`` / ``clarify.respond`` RPCs.
  */
-class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM) {
+class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM, private val profile: String = "") {
 
     private val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .followRedirects(false)
         .dns(dns)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -110,7 +126,7 @@ class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM) 
         val method = json.optString("method")
         if (method == "event") {
             // JSON-RPC notification `{method:"event", params:{type, session_id, payload}}`.
-            json.optJSONObject("params")?.let { _events.tryEmit(it) }
+            json.optJSONObject("params")?.let { publishEvent(socket, it) }
             return
         }
         if (method.isNotEmpty()) {
@@ -126,7 +142,16 @@ class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM) 
             return
         }
         // Bare event (some transports) with top-level type.
-        if (json.optString("type").isNotEmpty()) _events.tryEmit(json)
+        if (json.optString("type").isNotEmpty()) publishEvent(socket, json)
+    }
+
+    private fun publishEvent(socket: WebSocket, event: JSONObject) {
+        val owner = event.textOrEmpty("profile")
+        if (profile.isNotBlank() && owner.isNotBlank() && owner != profile) return
+        if (!_events.tryEmit(event)) {
+            markClosed("实时事件缓冲已满，正在补读服务器状态")
+            socket.cancel()
+        }
     }
 
     suspend fun request(method: String, params: JSONObject = JSONObject(), timeoutMs: Long = 60_000): JSONObject {
@@ -136,8 +161,9 @@ class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM) 
         val res = try {
             check(!closed.isCompleted) { "WS 已关闭" }
             val socket = ws ?: throw IllegalStateException("WS 未连接")
+            val routed = if (profile.isBlank() || method.startsWith("profiles.")) params else JSONObject(params.toString()).put("profile", profile)
             val frame = JSONObject().apply {
-                put("jsonrpc", "2.0"); put("id", id); put("method", method); put("params", params)
+                put("jsonrpc", "2.0"); put("id", id); put("method", method); put("params", routed)
             }
             if (!socket.send(frame.toString())) throw IllegalStateException("WS 发送失败")
             withTimeout(timeoutMs) { d.await() }
@@ -147,8 +173,7 @@ class GatewayApi(val base: String, cookieJar: CookieJar, dns: Dns = Dns.SYSTEM) 
             pending.remove(id)
         }
         if (res.has("error")) {
-            val err = res.optJSONObject("error")
-            throw IllegalStateException("$method 错误: ${err?.optString("message") ?: res.opt("error")}")
+            throw GatewayRpcException(method, res.optJSONObject("error"))
         }
         return res.optJSONObject("result") ?: JSONObject()
     }

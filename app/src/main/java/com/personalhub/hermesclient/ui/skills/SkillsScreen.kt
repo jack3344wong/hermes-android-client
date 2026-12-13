@@ -1,8 +1,17 @@
 package com.personalhub.hermesclient.ui.skills
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import com.personalhub.hermesclient.ui.LibraryStatus
+import com.personalhub.hermesclient.ui.LibraryTopBar
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,18 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +40,6 @@ import com.personalhub.hermesclient.data.InstalledSkill
 import com.personalhub.hermesclient.ui.chat.ChatViewModel
 import kotlinx.coroutines.CancellationException
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkillsScreen(onBack: () -> Unit, viewModel: ChatViewModel = viewModel()) {
     var skills by remember { mutableStateOf<List<InstalledSkill>>(emptyList()) }
@@ -53,6 +54,7 @@ fun SkillsScreen(onBack: () -> Unit, viewModel: ChatViewModel = viewModel()) {
                 it.category.contains(query, ignoreCase = true)
         }
     }
+    val grouped = remember(visible) { visible.groupBy { it.category.ifBlank { "未分类" } } }
     LaunchedEffect(revision) {
         loading = true
         error = null
@@ -69,49 +71,83 @@ fun SkillsScreen(onBack: () -> Unit, viewModel: ChatViewModel = viewModel()) {
 
     BackHandler(onBack = onBack)
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("已安装技能") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-                },
-                actions = { TextButton(onClick = { revision++ }, enabled = !loading) { Text("刷新") } }
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { LibraryTopBar("已安装技能", onBack, { revision++ }, loading) }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            OutlinedTextField(
-                value = search, onValueChange = { search = it }, singleLine = true,
-                label = { Text("搜索技能") }, modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                if (query.isEmpty()) "服务器技能 · ${skills.size} 项" else "${visible.size} 项匹配",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (!loading && error == null && visible.isEmpty()) {
-                Text(if (query.isEmpty()) "服务器暂无可查看的技能" else "没有匹配的技能")
+        val colors = MaterialTheme.colorScheme
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    singleLine = true,
+                    label = { Text("搜索技能") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium
+                )
             }
-            LazyColumn {
-                items(visible) { skill ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(skill.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                if (skill.enabled) "已启用" else "已停用",
-                                color = if (skill.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
-                        if (skill.category.isNotBlank()) {
-                            Text(skill.category, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                        }
-                        if (skill.description.isNotBlank()) Text(skill.description, style = MaterialTheme.typography.bodyMedium)
+            if (loading || error != null || visible.isEmpty()) {
+                item {
+                    LibraryStatus(
+                        loading, "正在读取已安装技能", error,
+                        if (query.isEmpty()) "服务器暂无可查看的技能" else "没有匹配的技能",
+                        onRetry = { revision++ }
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        if (query.isEmpty()) "服务器技能 · ${skills.size} 项" else "${visible.size} 项匹配",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                    )
+                }
+                grouped.forEach { (category, entries) ->
+                    item {
+                        Text(
+                            category,
+                            Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
+                            color = colors.primary,
+                            style = MaterialTheme.typography.titleSmall
+                        )
                     }
-                    HorizontalDivider()
+                    items(entries) { skill ->
+                        Surface(
+                            Modifier.fillMaxWidth(),
+                            color = colors.surfaceContainerLow,
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, colors.outlineVariant)
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(skill.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold)
+                                    Surface(
+                                        color = if (skill.enabled) colors.primaryContainer else colors.surfaceVariant,
+                                        contentColor = if (skill.enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Text(if (skill.enabled) "已启用" else "已停用",
+                                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                if (skill.description.isNotBlank()) {
+                                    Text(skill.description, color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

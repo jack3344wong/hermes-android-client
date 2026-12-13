@@ -118,7 +118,7 @@ internal fun ProjectEditorDialog(
                 }, style = MaterialTheme.typography.titleSmall)
                 if (path.isNotBlank()) Text(path, style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { browsing = true }, enabled = !busy) {
-                    Text(if (path.isBlank()) "浏览 Ubuntu 目录" else "重新选择目录")
+                    Text(if (path.isBlank()) "浏览服务器目录" else "重新选择目录")
                 }
                 Text("新会话从主目录开始。", style = MaterialTheme.typography.bodySmall)
                 if (project != null) {
@@ -132,7 +132,7 @@ internal fun ProjectEditorDialog(
                         ) { Text(if (replacing == null) "添加目录" else "确认更换") }
                     }
                     TextButton(onClick = { onDelete(project) }, enabled = !busy) {
-                        Text("删除项目", color = MaterialTheme.colorScheme.error)
+                        Text("删除服务器项目", color = MaterialTheme.colorScheme.error)
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -156,7 +156,6 @@ internal fun ProjectEditorDialog(
     if (browsing) {
         ProjectFolderPicker(
             files = viewModel.files,
-            standalone = viewModel.config.workspace,
             initialPath = path.ifBlank { project?.primaryPath.orEmpty() },
             onDismiss = { browsing = false },
             onSelect = {

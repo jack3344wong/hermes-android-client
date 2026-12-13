@@ -83,16 +83,33 @@ internal fun JSONObject.toProjectInfo(): ProjectInfo? {
  * Client for the Hermes Dashboard management API (8443, basic-auth cookie session).
  * Provides session/project/model/file management — everything the /v1 chat API lacks.
  */
-class DashboardApi(private val config: HermesConfig) {
+class DashboardApi(private val config: HermesConfig, private val profile: String) {
 
     internal val cookieJar = InMemoryCookieJar()
     private val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            if (request.url.queryParameter("profile") != null || profile.isBlank() || !path.contains("/api/") || path.endsWith("/api/profiles") ||
+                path.contains("/api/auth/")) {
+                chain.proceed(request)
+            } else {
+                val url = request.url.newBuilder().setQueryParameter("profile", profile).build()
+                chain.proceed(request.newBuilder().url(url).build())
+            }
+        }
         .followRedirects(false)
         .dns(LanDns(config))
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+    // Default plugin provisioning alone can wait 120 seconds. Never replay creation on disconnect.
+    private val provisionClient by lazy {
+        client.newBuilder().retryOnConnectionFailure(false)
+            .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS))
+            .readTimeout(210, TimeUnit.SECONDS).callTimeout(225, TimeUnit.SECONDS).build()
+    }
     private val catalogClient = client.newBuilder().readTimeout(90, TimeUnit.SECONDS).build()
     private val jsonMediaType = "application/json".toMediaType()
     private val fileClient = client.newBuilder()
@@ -193,7 +210,8 @@ class DashboardApi(private val config: HermesConfig) {
         val req = Request.Builder().url(base() + path)
             .post(body.toString().toRequestBody(jsonMediaType)).build()
         try {
-            client.newCall(req).execute().use { resp ->
+            val http = if (path == "/api/profiles") provisionClient else client
+            http.newCall(req).execute().use { resp ->
                 val text = resp.body?.string() ?: ""
                 if (!resp.isSuccessful) return@withContext Pair("HTTP ${resp.code}: ${text.take(160)}", null)
                 Pair(null, try { JSONObject(text) } catch (e: Exception) { JSONObject() })
@@ -228,7 +246,10 @@ class DashboardApi(private val config: HermesConfig) {
 
         suspend fun attempt(): T? = withContext(Dispatchers.IO) {
             coroutineScope {
-                val call = fileClient.newCall(request(url))
+                val req = request(url)
+                // A stale pooled connection can be retried for catalog reads, never replay writes.
+                val call = (if (req.method == "GET" && path.startsWith("/api/") &&
+                    path.substringBefore('?') in setOf("/api/skills","/api/config")) client else fileClient).newCall(req)
                 val cancelCall = launch(start = CoroutineStart.UNDISPATCHED) {
                     try {
                         awaitCancellation()
@@ -261,15 +282,37 @@ class DashboardApi(private val config: HermesConfig) {
         return attempt() ?: throw IOException("Dashboard 登录已失效，请在设置中重新登录")
     }
 
-    suspend fun getInstalledSkills(): List<InstalledSkill> =
-        authenticatedRequest("/api/skills", { url -> Request.Builder().url(url).build() }) { response ->
+    internal suspend fun skillSettings(target: String): JSONObject {
+        require(target.isNotBlank())
+        return authenticatedRequest("/api/config?include_defaults=false", { url ->
+            Request.Builder().url(url.newBuilder().setQueryParameter("profile",target).build()).build()
+        }) { response ->
+            JSONObject(response.body!!.string()).optJSONObject("skills") ?: JSONObject()
+        }
+    }
+
+    internal suspend fun updateSkills(target: String, patch: JSONObject) {
+        require(target.isNotBlank())
+        val body = JSONObject().put("profile",target).put("config",JSONObject().put("skills",patch))
+        authenticatedRequest("/api/config", { url ->
+            Request.Builder().url(url.newBuilder().setQueryParameter("profile",target).build())
+                .put(body.toString().toRequestBody(jsonMediaType)).build()
+        }) { response ->
+            check(JSONObject(response.body!!.string()).optBoolean("ok")) { "服务器未确认技能设置" }
+        }
+    }
+
+    suspend fun getInstalledSkills(target: String = profile): List<InstalledSkill> =
+        authenticatedRequest("/api/skills", { url ->
+            Request.Builder().url(if (target.isBlank()) url else url.newBuilder().setQueryParameter("profile",target).build()).build() }) { response ->
             val body = response.body?.string() ?: throw IOException("服务器未返回技能列表")
             JSONArray(body).installedSkills()
         }
 
     /** GET /api/model/options → providers with their model id lists. */
-    suspend fun getModelProviders(refresh: Boolean = true): Pair<String?, List<ModelProvider>> {
-        val (err, json) = getJson("/api/model/options?refresh=$refresh", if (refresh) catalogClient else client)
+    suspend fun getModelProviders(refresh: Boolean = true, target: String = ""): Pair<String?, List<ModelProvider>> {
+        val suffix = if (target.isBlank()) "" else "&profile=" + android.net.Uri.encode(target)
+        val (err, json) = getJson("/api/model/options?refresh=$refresh$suffix", if (refresh) catalogClient else client)
         if (json == null) return Pair(err ?: "无数据", emptyList())
         val arr = json.optJSONArray("providers") ?: return Pair("服务器返回的模型目录格式异常", emptyList())
         val out = mutableListOf<ModelProvider>()

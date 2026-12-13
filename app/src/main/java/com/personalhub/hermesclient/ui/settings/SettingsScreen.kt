@@ -90,10 +90,9 @@ fun SettingsScreen(
     var wgIp by remember { mutableStateOf(viewModel.config.wireguardIp) }
     var dashboard by remember { mutableStateOf(viewModel.config.dashboardUrl) }
     var username by remember { mutableStateOf(viewModel.config.dashUser) }
-    var workspace by remember { mutableStateOf(viewModel.config.workspace) }
     val config = viewModel.config
     val saved = url == config.baseUrl && key == config.apiKey && dashboard == config.dashboardUrl &&
-        username == config.dashUser && workspace == config.workspace &&
+        username == config.dashUser &&
         lanIp == config.lanIp && wgIp == config.wireguardIp && lanMode == config.lanMode
     val scope = rememberCoroutineScope()
 
@@ -121,6 +120,7 @@ fun SettingsScreen(
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("外观", style = MaterialTheme.typography.titleMedium)
+                    LauncherPicker()
                     Text("显示模式", style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DisplayMode.entries.forEach { mode ->
@@ -159,6 +159,13 @@ fun SettingsScreen(
                         ConnectionField("局域网 IP（可留空）", lanIp) { lanIp = it }
                     } else {
                         ConnectionField("VPN IP（可留空）", wgIp) { wgIp = it }
+                        if (wgIp.isBlank()) {
+                            Text(
+                                "域名在公网可能解析不到你的内网服务，走 VPN 时建议填写服务器的 VPN 内网 IP。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Text("留空使用系统 DNS。使用 VPN 时，请先在手机上连接自己的隧道。")
 
@@ -176,14 +183,14 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = key,
                 onValueChange = { key = it },
-                label = { Text("API 密钥") },
+                label = { Text("API 密钥（可选）") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Text(
-                "密钥取自服务器 ~/.hermes/.env 的 API_SERVER_KEY，在本机加密保存，仅向设置的 API 服务认证。",
+                "此项仅用于测试 API 连接，密钥取自服务器的 API_SERVER_KEY。服务器聊天、智能体和项目只需登录下方 Dashboard。在本机加密保存。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -218,7 +225,6 @@ fun SettingsScreen(
             Text("Dashboard", style = MaterialTheme.typography.titleMedium)
             ConnectionField("Dashboard HTTPS 地址", dashboard) { dashboard = it }
             ConnectionField("Dashboard 用户名", username) { username = it }
-            ConnectionField("非项目会话的服务端绝对目录", workspace) { workspace = it }
             OutlinedTextField(
                 value = dashPass,
                 onValueChange = { dashPass = it },
@@ -279,24 +285,25 @@ fun SettingsScreen(
                         uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null &&
                             uri.query == null && uri.fragment == null
                     }.getOrDefault(false)
-                    val folder = workspace.trim().trimEnd('/')
                     if (listOf(url, dashboard).any { it.isNotBlank() && !validEndpoint(it) }) {
                         status = "请输入有效的 HTTPS 服务地址"
-                    } else if (workspace.isNotBlank() && (!folder.startsWith('/') ||
-                        folder.drop(1).split('/').any { it.isBlank() || it == "." || it == ".." } ||
-                        folder.any { it.isISOControl() })) {
-                        status = "请输入已有工作目录的绝对路径"
+                    } else if (dashboard.trim() != config.dashboardUrl && hasSavedDashPass && dashPass.isEmpty()) {
+                        status = "更换 Dashboard 地址时请重新输入密码"
+                    } else if (url.trim() != config.baseUrl && config.apiKey.isNotEmpty() && key == config.apiKey) {
+                        status = "更换 API 地址时请清空或更换旧密钥"
                     } else if (listOf(lanIp, wgIp).any { it.isNotBlank() &&
                         !isNumericIp(it.trim()) }) {
                         status = "请输入有效 IP 地址，或留空使用系统 DNS"
                     } else {
                         config.baseUrl = url
                         config.apiKey = key
+                        if (dashboard.trim() != config.dashboardUrl || username.trim() != config.dashUser) {
+                            config.selectedProfile = ""
+                        }
                         config.dashboardUrl = dashboard
                         config.lanMode = lanMode
                         config.lanIp = lanIp
                         config.wireguardIp = wgIp
-                        config.workspace = folder
                         val input = dashPass
                         showDashPass = false
                         saving = true

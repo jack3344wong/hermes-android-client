@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.HermesClient" parent="Base.HermesClient">
+        <item name="android:windowSplashScreenBackground">@color/wing_surface</item>
+    </style>
+</resources>

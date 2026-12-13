@@ -1,8 +1,10 @@
 <resources>
-    <style name="Theme.HermesClient" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
+    <style name="Base.HermesClient" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAF6E9</item>
+        <item name="android:statusBarColor">#FAF6E9</item>
+        <item name="android:navigationBarColor">#FAF6E9</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="Theme.HermesClient" parent="Base.HermesClient" />
+    <color name="wing_surface">#FAF6E9</color>
 </resources>
