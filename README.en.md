@@ -1,15 +1,17 @@
-<p align="right"><a href="README.md">简体中文</a>　/　English</p>
+<p align="right"><a href="README.md">Simplified Chinese</a> / English</p>
 
 ![Hermes for Android · Conversation and skills](docs/assets/hermes-en.png)
 
 <p align="center"><a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/HermesClient-2.0.0-beta14.apk"><strong>Get Beta 14 ↓</strong></a> · <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v2.0.0-beta14">Notes</a> · <a href="https://github.com/jack3344wong/hermes-android-client/releases/tag/v1.0.1">Stable&nbsp;1.0.1</a></p>
-<p align="center"><sub>Android 8.0+　 /　 8.34 MiB　 /　 <a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/SHA256SUMS">SHA-256</a>　 /　 MIT</sub></p>
+<p align="center"><sub>Android 8.0+  /  8.34 MiB  /  <a href="https://github.com/jack3344wong/hermes-android-client/releases/download/v2.0.0-beta14/SHA256SUMS">SHA-256</a>  /  MIT</sub></p>
+
+*Beta 14 uses a Chinese interface. This page uses English mockups and translated menu labels.*
 
 Before leaving your desk, you ask Hermes to investigate a flaky test. On the train, you open the same project on your phone. Hermes has two ideas and a question. You reply, “Start with a test that reproduces the failure,” and watch the run continue.
 
 **Hermes for Android** is an independent native client for [Hermes Agent](https://github.com/NousResearch/hermes-agent). Your server manages model access, runs the tools and holds the project files. Your phone lets you resume a session, respond to requests, review changes and open the results.
 
-Only have an API key? Open **智能体 → API 直连**, enter an HTTPS base URL, model ID and key, then tap **保存并聊天**. Direct mode supports streaming text and Markdown export. The project features below require a Hermes server. The app interface is in Chinese.
+Only have an API key? Open **Agents → Direct API**, enter an HTTPS base URL, model ID and key, then tap **Save and chat**. Direct mode supports streaming text and Markdown export. The project features below require a Hermes server.
 
 ## Give each agent a role
 
@@ -25,7 +27,7 @@ Credential sharing is selected by default and can copy model and tool credential
 
 Follow tool progress or stop a run. Approval requests appear above the composer. When Hermes needs clarification, choose an answer or type your own.
 
-![Approval and clarification cards](docs/assets/decisions.png)
+![Approval and clarification cards](docs/assets/decisions-en.png)
 
 Your server determines which choices appear. It can require approval for every write to protected files such as `SOUL.md` and `AGENTS.md`. Reopen a session to recover the current run state.
 
@@ -43,7 +45,7 @@ Open **Git** in the conversation to inspect the branch, changed files and indivi
 
 Preview a report or switch worksheets, then return to the same message. Download the original or reference a server file in your next prompt.
 
-![On-device previews of Markdown, an Excel 97–2003 workbook and a Word document](docs/assets/previews.png)
+![English preview examples for Markdown, an Excel 97–2003 workbook and a Word document](docs/assets/previews-en.png)
 
 - **Text and code** · Markdown tables, code blocks, UTF-8 and GBK. Text previews show the first 512 KB.
 - **Spreadsheets and documents** · CSV, TSV, Excel, Word and PowerPoint, including legacy `.xls`, `.doc` and `.ppt`. Inspect cached formula results and swipe through slides.
@@ -51,15 +53,13 @@ Preview a report or switch worksheets, then return to the same message. Download
 
 Some older systems export HTML tables or SpreadsheetML with an `.xls` extension. The client inspects the contents to recognize both. Files are parsed on your phone without a third-party conversion service. Download originals for encrypted files or complex layouts.
 
-<sub>Android 14 emulator screenshots with sample data. Screens vary by build and theme.</sub>
-
 ## Connect your Hermes server
 
 1. Start with a working Hermes Agent. The phone needs a trusted HTTPS Dashboard endpoint with basic login and WebSocket support.
-2. Open **智能体 → Hermes 服务器 → 服务器连接与外观设置**. Enter your Dashboard URL, username and password. Save and sign in. Connect your VPN first if needed.
+2. Open **Agents → Hermes server → Connection and appearance**. Enter your Dashboard URL, username and password. Save and sign in. Connect your VPN first if needed.
 3. Choose an agent and resume a conversation, or create a project and select a server directory. Sessions outside a project use the server default.
 
-[Server setup](docs/guide.en.md)　·　[Build from source](docs/guide.en.md#build-from-source)　·　[Privacy and security](docs/guide.en.md#privacy--security)
+[Server setup](docs/guide.en.md) · [Build from source](docs/guide.en.md#build-from-source) · [Privacy and security](docs/guide.en.md#privacy--security)
 
 <details>
 <summary>Implementation notes</summary>
@@ -75,4 +75,4 @@ Some older systems export HTML tables or SpreadsheetML with an `.xls` extension.
 
 [Open an issue](https://github.com/jack3344wong/hermes-android-client/issues/new) with the task, the point where you got stuck and what you wanted to do on your phone. Include your Android version and connection mode for bugs. Redact accounts, addresses and keys.
 
-[MIT license](LICENSE)　·　[Third-party notices](licenses/SOURCES.md)　·　Independent project, unaffiliated with Nous Research.
+[MIT license](LICENSE) · [Third-party notices](licenses/SOURCES.md) · Independent project, unaffiliated with Nous Research.
